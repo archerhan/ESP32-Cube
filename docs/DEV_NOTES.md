@@ -2,7 +2,7 @@
 
 > 目标硬件：Waveshare ESP32-S3-Touch-AMOLED-2.16  
 > 记录日期：2026-12-29  
-> 状态：硬件探测完成，产品架构已收敛，独立产品工程骨架已建立并通过首次编译
+> 状态：独立产品工程已接入并烧录官方番茄钟、小智和设置，完成首次功能启动验证
 
 ## 1. 当前结论
 
@@ -33,9 +33,9 @@
 | Bootlog 初始内存 | 内部 RAM 约 210KiB + 21KiB，RTCRAM 约 7KiB；PSRAM 池 8192KiB |
 | 安全状态 | Secure Boot 关闭，Flash Encryption 关闭，密钥槽为空 |
 
-### 2.2 当前固件与分区
+### 2.2 初始读取时的工厂固件与分区
 
-当前设备运行的是 Waveshare 工厂固件：
+首次连接设备时运行的是 Waveshare 工厂固件：
 
 - Project：`amoled_216_factory`
 - Version：`v1.0.1-39-g6b724c1`
@@ -56,7 +56,7 @@
 | `factory` | factory app | `0x200000` | 8MiB |
 | `storage` | SPIFFS data | `0xa00000` | 6MiB |
 
-注意：当前分区只有一个 `factory` 应用槽，没有可用的双 OTA 应用槽。这是工厂演示布局，不能直接沿用为量产 OTA 布局。
+注意：初始工厂分区只有一个 `factory` 应用槽，没有可用的双 OTA 应用槽。这是工厂演示布局，不能直接沿用为量产 OTA 布局。
 
 ### 2.3 启动日志确认的板载器件
 
@@ -68,7 +68,7 @@
 - RTC：板载 PCF85063A，当前固件是否使用其 IRQ 唤醒尚未验证。
 - TF 卡：官方板级资料为 1-bit SDMMC；本次尚未插入卡做挂载、读写和热插拔测试。
 
-当前工厂固件启动时会加载 Music、Gallery、Video、Reader、Motion、Spectrum、Draw、Pomodoro、Calculator、Buttons、AIChats、Settings 等演示应用，并主动启动 Wi-Fi 和音频输入/输出链路。因此它**不是低功耗产品基线**，只能作为硬件 bring-up 和集成参考。
+初始工厂固件启动时会加载 Music、Gallery、Video、Reader、Motion、Spectrum、Draw、Pomodoro、Calculator、Buttons、AIChats、Settings 等演示应用，并主动启动 Wi-Fi 和音频输入/输出链路。因此它**不是低功耗产品基线**，只能作为硬件 bring-up 和集成参考。
 
 ### 2.4 首次产品骨架构建记录
 
@@ -91,7 +91,34 @@
 - Brookesia 0.6.0 启动并安装默认图标的 `Study` 应用；
 - 约 2232ms 输出 `Study device shell is ready`，`app_main` 正常返回，采集窗口内无崩溃或看门狗复位。
 
-当前设备运行产品骨架，不再运行工厂固件。产品入口没有主动初始化 Wi-Fi、蓝牙、ES7210 麦克风或小智。启动日志提示 LVGL 手势识别当前关闭，只提供单点指针事件；以后实现图片双指缩放时需要单独开启或处理多点触控。
+该阶段设备运行的是产品骨架，不再运行工厂固件。启动日志提示 LVGL 手势识别当前关闭，只提供单点指针事件；以后实现图片双指缩放时需要单独开启或处理多点触控。
+
+### 2.5 官方应用整合与实机验证
+
+随后在不修改官方组件源码的前提下，产品工程通过 `EXTRA_COMPONENT_DIRS` 复用并注册了三个官方应用：
+
+- `Pomodoro`
+- `AIChats`（官方 `XiaozhiApp`）
+- `Settings`
+
+当前构建与实机结果：
+
+- 应用镜像：`0x483dc0`，约 4.52MiB；5MiB OTA 槽剩余约 0.49MiB（9.7%）
+- 表情数据：约 206KiB，写入名为 `factory` 的数据分区
+- WakeNet9 “Hi ESP” 模型：约 284KiB，写入 `model` 分区
+- 内置 SPIFFS：中文字体 20/30 与激活提示音共约 3.6MiB，写入 `storage` 分区
+- 当前分区：双 5MiB OTA、256KiB `factory`、1MiB `model`、4.625MiB `storage`
+- 应用启动约 4.3s 后输出 `Study device is ready`
+- 启动日志确认 `Pomodoro (id=3)`、`AIChats (id=4)`、`Settings (id=5)` 安装成功
+- AXP2101 在线，状态监控启动；当前 NVS 中 Wi-Fi 开关为关闭状态
+- 12 秒采集窗口内无崩溃、panic 或看门狗复位
+
+当前功能验证期的已知取舍：
+
+- `esp_board_manager_init()` 与官方 `session_codec_init()` 会在启动时同时初始化 ES8311 和 ES7210，尚未完成“小智按需启用”的低功耗改造；
+- RTC 若未设置有效时间，会以 `ESP_ERR_INVALID_STATE` 跳过系统时间同步，属于当前非阻塞告警；
+- CO5300 驱动日志报告 `swap_xy is not supported`，显示设置尚未翻转，当前触摸与显示均为 480×480，不影响启动；
+- 应用镜像已接近 5MiB OTA 上界，加入闪卡前需要重新规划分区或继续裁剪。
 
 板级生成器提示两类非阻塞问题：
 
@@ -332,10 +359,12 @@ Waveshare 仓库整体声明 Apache-2.0；依赖组件和第三方文件仍保�
 - 已完成自带 `Study` 占位应用的产品壳首次构建，镜像约 2.11MiB。
 - 已生成并纳入产品 `dependencies.lock`。
 - 已将骨架烧录到实机，验证新分区、CO5300、触摸、Brookesia 和 `Study` 应用启动成功。
-- [ ] 接入 Settings，确认 Wi-Fi/显示/声音设置链路。
-- [ ] 接入 `XiaozhiApp`，第一版改为按键说话并关闭常驻唤醒。
+- [x] 接入官方 `Pomodoro`、`XiaozhiApp` 和 `Settings`，构建、烧录并验证安装成功。
+- [ ] 验证三个应用的完整交互链路：番茄钟计时、设置各页、小智联网激活与对话。
+- [ ] 将 `XiaozhiApp` 改为按需/按键说话，关闭后台常驻唤醒。
 - [ ] 建立 `PowerManager`、音频会话和退出释放规则。
-- [ ] 编译并实测完整产品镜像、SRAM/PSRAM、空闲电流和小智进出恢复。
+- [x] 编译并记录完整产品镜像与分区占用（约 4.52MiB）。
+- [ ] 实测空闲电流、小智进出恢复、SRAM/PSRAM 峰值与泄漏。
 - Go/No-Go：应用镜像是否在 OTA 预算内；退出小智是否能完全释放资源；闪卡待机是否能关闭 Wi-Fi/麦克风/SD。
 
 ### M2：共享服务与卡包基础设施

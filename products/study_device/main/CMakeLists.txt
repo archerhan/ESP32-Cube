@@ -1,13 +1,23 @@
 idf_component_register(
     SRCS
-        "../../../examples/esp-idf/common/example_display.c"
         "main.cpp"
+        "product_display.cpp"
     INCLUDE_DIRS
-        "../../../examples/esp-idf/common"
         "."
     REQUIRES
-        app_study_home
+        Pomodoro
+        Settings
+        XiaozhiApp
+        audio_session
         brookesia_core
+        chat_history
+        espressif__esp_lvgl_adapter
+        factory_io
+        nvs_flash
+        rtc_service
+        storage_service
+        system_status
+        usb_storage
 )
 
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-missing-field-initializers)
