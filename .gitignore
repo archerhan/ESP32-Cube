@@ -4,6 +4,7 @@
 **/managed_components
 **/components/gen_bmgr_codes/
 **/dependencies.lock
+!products/study_device/dependencies.lock
 **/sdkconfig
 **/sdkconfig.old
 **/__pycache__/
@@ -11,6 +12,10 @@
 release-artifacts/
 release-downloads/
 release-dist/
+
+# macOS metadata
+.DS_Store
+**/.DS_Store
 
 # Local AI coding agent state
 .claude/

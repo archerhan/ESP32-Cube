@@ -1,0 +1,4 @@
+version: "1.0"
+devices:
+  - name: fs_sdcard
+    init_skip: true

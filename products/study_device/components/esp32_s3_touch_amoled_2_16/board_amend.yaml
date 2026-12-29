@@ -1,0 +1,8 @@
+version: "1.0"
+description: "ESP32 Cube product board-manager adjustments"
+apply:
+  - optional_sdcard.yaml
+  - es7210_tdm_input.yaml
+  - display_qspi_tuning.yaml
+  - touch.yaml
+  - sdkconfig.defaults.board
